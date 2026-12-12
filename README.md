@@ -1,2 +1,6 @@
-# i-did-the-thing
-A small app for tracking completed work for a friend.
+# I Did The Thing
+
+A small Android app written in C# / Blazor developed as a free-form project for Boot.dev and to help a friend track their completed work throughout the day.
+
+Tech Stack: .NET 10, .NET MAUI Blazor Hybrid, Entity Framework (Core), SqLite
+

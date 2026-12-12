@@ -1,0 +1,12 @@
+bin/
+local/
+obj/
+Test Results/
+
+*.local
+*.local.*
+.vs/
+*.user
+*.suo
+.DS_Store
+*.db3
