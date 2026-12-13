@@ -1,6 +1,7 @@
 namespace IDidTheThing.App.Models;
 
 using System.ComponentModel.DataAnnotations;
+using Core.Data.Entities;
 using Core.Enums;
 using Validation;
 
@@ -23,4 +24,21 @@ public sealed class EntryFormModel
   public string? SaleOrderNumber { get; set; }
 
   public List<string> Keywords { get; set; } = [];
+
+  public Entry ToEntity()
+  {
+    if (Inbox is null)
+    {
+      throw new InvalidOperationException($"{nameof(Inbox)} is required.");
+    }
+
+    return new()
+    {
+      Inbox = (Inbox)Inbox,
+      RepId = RepId,
+      TaskType = IsTask ? TaskType : null,
+      MessageType = !IsTask ? MessageType : null,
+      SaleOrderNumber = string.IsNullOrWhiteSpace(SaleOrderNumber) ? null : SaleOrderNumber
+    };
+  }
 }

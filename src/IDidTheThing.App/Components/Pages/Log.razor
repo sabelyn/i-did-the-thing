@@ -1,5 +1,5 @@
 @page "/"
-@inject IDbContextFactory<AppDbContext> DbFactory
+  @inject IRepRepository RepRepo
 
 <h1>What did you do?</h1>
 
@@ -88,39 +88,41 @@
 </EditForm>
 
 @code {
-    private EntryFormModel _model = new();
-    private List<RepOption> _reps = [];
-    private bool _saving;
+  private EntryFormModel _model = new();
+  private List<RepOption> _reps = [];
+  private bool _saving;
 
-    protected override async Task OnInitializedAsync()
+  protected override async Task OnInitializedAsync()
+  {
+    await GetReps();
+  }
+
+  private async Task HandleValidSubmitAsync()
+  {
+    _saving = true;
+    try
     {
-        await using var db = await DbFactory.CreateDbContextAsync();
-        _reps = await db.Reps
-            .Where(r => !r.IsRemoved)
-            .OrderBy(r => r.Name)
+      await SaveEntryAsync(_model);
+      Reset();
+    }
+    finally
+    {
+      _saving = false;
+    }
+  }
+
+  private Task SaveEntryAsync(EntryFormModel model) => Task.CompletedTask;
+
+  private void Reset() => _model = new();
+
+  private void OpenAddRep()
+  {
+  }
+
+  private async Task GetReps()
+  {
+    _reps = (await RepRepo.GetReps())
             .Select(r => new RepOption(r.Id, r.Name))
-            .ToListAsync();
-    }
-
-    private async Task HandleValidSubmitAsync()
-    {
-        _saving = true;
-        try
-        {
-            await SaveEntryAsync(_model);
-            Reset();
-        }
-        finally
-        {
-            _saving = false;
-        }
-    }
-
-    private Task SaveEntryAsync(EntryFormModel model) => Task.CompletedTask;
-
-    private void Reset() => _model = new();
-
-    private void OpenAddRep()
-    {
-    }
-}
+            .ToList();
+  }
+  }
