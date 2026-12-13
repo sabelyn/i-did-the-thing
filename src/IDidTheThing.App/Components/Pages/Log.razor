@@ -87,6 +87,8 @@
     </div>
 </EditForm>
 
+<RepDialog @ref="_repDialog" OnSaved="HandleRepSaved" />
+
 @code {
   private EntryFormModel _model = new();
   private List<RepOption> _reps = [];
@@ -115,8 +117,14 @@
 
   private void Reset() => _model = new();
 
-  private void OpenAddRep()
+  private RepDialog _repDialog = default!;
+
+  private void OpenAddRep() => _repDialog.Open();
+
+  private async Task HandleRepSaved(RepOption rep)
   {
+    await GetReps();
+    _model.RepId = rep.Id;
   }
 
   private async Task GetReps()

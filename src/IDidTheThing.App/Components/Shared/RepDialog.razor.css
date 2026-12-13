@@ -1,0 +1,22 @@
+.rep-dialog {
+    width: calc(100% - 2 * var(--space-4));
+    max-width: 28rem;
+    padding: var(--space-6) var(--space-4) var(--space-4);
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+
+.rep-dialog::backdrop {
+    background: rgb(10 8 6 / 0.75);
+}
+
+.rep-dialog h2 {
+    margin: 0;
+    font-size: 1.25rem;
+}
+
+.rep-dialog ::deep input {
+    background: var(--bg);
+}
