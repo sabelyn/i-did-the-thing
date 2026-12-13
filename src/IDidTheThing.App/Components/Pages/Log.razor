@@ -1,7 +1,126 @@
 @page "/"
+@inject IDbContextFactory<AppDbContext> DbFactory
 
 <h1>What did you do?</h1>
 
-<div class="stack">
-    <p class="muted">The entry form goes here once the entities are in place.</p>
-</div>
+<EditForm Model="_model" OnValidSubmit="HandleValidSubmitAsync" class="stack">
+    <DataAnnotationsValidator />
+
+    <div class="field">
+        <label for="inbox">Inbox</label>
+        <InputSelect id="inbox" @bind-Value="_model.Inbox">
+            <option value="">Choose an inbox</option>
+            @foreach (var inbox in Enum.GetValues<Inbox>())
+            {
+                <option value="@inbox">@inbox.ToDisplayName()</option>
+            }
+        </InputSelect>
+        <ValidationMessage For="() => _model.Inbox" />
+    </div>
+
+    <div class="field">
+        <label for="rep">Rep</label>
+        <div class="rep-row">
+            <InputSelect id="rep" @bind-Value="_model.RepId">
+                <option value="">No rep</option>
+                @foreach (var rep in _reps)
+                {
+                    <option value="@rep.Id">@rep.Name</option>
+                }
+            </InputSelect>
+            <button type="button" class="btn btn-icon" aria-label="Add rep" @onclick="OpenAddRep">+</button>
+        </div>
+    </div>
+
+    <label class="check">
+        <InputCheckbox @bind-Value="_model.IsTask" />
+        <span>Task</span>
+    </label>
+
+    @if (_model.IsTask)
+    {
+        <div class="field">
+            <label for="task-type">Task type</label>
+            <InputSelect id="task-type" @bind-Value="_model.TaskType">
+                <option value="">Choose a task type</option>
+                @foreach (var taskType in Enum.GetValues<TaskType>())
+                {
+                    <option value="@taskType">@taskType.ToDisplayName()</option>
+                }
+            </InputSelect>
+            <ValidationMessage For="() => _model.TaskType" />
+        </div>
+    }
+    else
+    {
+        <div class="field">
+            <label for="message-type">Message type</label>
+            <InputSelect id="message-type" @bind-Value="_model.MessageType">
+                <option value="">Choose a message type</option>
+                @foreach (var messageType in Enum.GetValues<MessageType>())
+                {
+                    <option value="@messageType">@messageType.ToDisplayName()</option>
+                }
+            </InputSelect>
+            <ValidationMessage For="() => _model.MessageType" />
+        </div>
+    }
+
+    <div class="field">
+        <label for="sale-order">Sale order #</label>
+        <InputText id="sale-order"
+                   @bind-Value="_model.SaleOrderNumber"
+                   inputmode="numeric"
+                   pattern="[0-9]*"
+                   autocomplete="off" />
+        <ValidationMessage For="() => _model.SaleOrderNumber" />
+    </div>
+
+    <div class="field">
+        <label for="keywords">Keywords</label>
+        <input id="keywords" type="text" placeholder="Keywords picker coming soon" autocomplete="off" />
+    </div>
+
+    <div class="actions">
+        <button type="button" class="btn" @onclick="Reset">Reset</button>
+        <button type="submit" class="btn btn-primary" disabled="@_saving">Submit</button>
+    </div>
+</EditForm>
+
+@code {
+    private EntryFormModel _model = new();
+    private List<RepOption> _reps = [];
+    private bool _saving;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        _reps = await db.Reps
+            .Where(r => !r.IsRemoved)
+            .OrderBy(r => r.Name)
+            .Select(r => new RepOption(r.Id, r.Name))
+            .ToListAsync();
+    }
+
+    private async Task HandleValidSubmitAsync()
+    {
+        _saving = true;
+        try
+        {
+            await SaveEntryAsync(_model);
+            Reset();
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private Task SaveEntryAsync(EntryFormModel model) => Task.CompletedTask;
+
+    private void Reset() => _model = new();
+
+    private void OpenAddRep()
+    {
+    }
+}

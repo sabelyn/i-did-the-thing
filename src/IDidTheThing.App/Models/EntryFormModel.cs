@@ -1,0 +1,26 @@
+namespace IDidTheThing.App.Models;
+
+using System.ComponentModel.DataAnnotations;
+using Core.Enums;
+using Validation;
+
+public sealed class EntryFormModel
+{
+  [Required(ErrorMessage = "Pick an inbox.")]
+  public Inbox? Inbox { get; set; }
+
+  public int? RepId { get; set; }
+
+  public bool IsTask { get; set; }
+
+  [RequiredWhen(nameof(IsTask), true, ErrorMessage = "Pick a task type.")]
+  public TaskType? TaskType { get; set; }
+
+  [RequiredWhen(nameof(IsTask), false, ErrorMessage = "Pick a message type.")]
+  public MessageType? MessageType { get; set; }
+
+  [RegularExpression("^[0-9]*$", ErrorMessage = "Sale order # can only contain digits.")]
+  public string? SaleOrderNumber { get; set; }
+
+  public List<string> Keywords { get; set; } = [];
+}
