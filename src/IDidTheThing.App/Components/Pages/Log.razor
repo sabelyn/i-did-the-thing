@@ -1,112 +1,22 @@
 @page "/"
   @inject IEntryRepository EntryRepo
-  @inject IRepRepository RepRepo
   @inject ILogger<Log> Logger
 
 <h1>What did you do?</h1>
 
-<EditForm Model="_model" OnValidSubmit="HandleValidSubmitAsync" class="stack">
-    <DataAnnotationsValidator />
-
-    <div class="field">
-        <label for="inbox">Inbox</label>
-        <InputSelect id="inbox" @bind-Value="_model.Inbox">
-            <option value="">Choose an inbox</option>
-            @foreach (var inbox in Enum.GetValues<Inbox>())
-            {
-                <option value="@inbox">@inbox.ToDisplayName()</option>
-            }
-        </InputSelect>
-        <ValidationMessage For="() => _model.Inbox" />
-    </div>
-
-    <div class="field">
-        <label for="rep">Rep</label>
-        <div class="rep-row">
-            <InputSelect id="rep" @bind-Value="_model.RepId">
-                <option value="">Choose a rep</option>
-                @foreach (var rep in _reps)
-                {
-                    <option value="@rep.Id">@rep.Name</option>
-                }
-            </InputSelect>
-            <button type="button" class="btn btn-icon" aria-label="Add rep" @onclick="OpenAddRep">+</button>
+<EntryForm Model="_model" OnValidSubmit="HandleValidSubmitAsync" Error="@_saveError">
+    <Actions>
+        <div class="actions">
+            <button type="button" class="btn" @onclick="Reset">Reset</button>
+            <button type="submit" class="btn btn-primary" disabled="@_saving">Submit</button>
         </div>
-        <ValidationMessage For="() => _model.RepId" />
-    </div>
-
-    <label class="check">
-        <InputCheckbox @bind-Value="_model.IsTask" />
-        <span>Task</span>
-    </label>
-
-    @if (_model.IsTask)
-    {
-        <div class="field">
-            <label for="task-type">Task type</label>
-            <InputSelect id="task-type" @bind-Value="_model.TaskType">
-                <option value="">Choose a task type</option>
-                @foreach (var taskType in Enum.GetValues<TaskType>())
-                {
-                    <option value="@taskType">@taskType.ToDisplayName()</option>
-                }
-            </InputSelect>
-            <ValidationMessage For="() => _model.TaskType" />
-        </div>
-    }
-    else
-    {
-        <div class="field">
-            <label for="message-type">Message type</label>
-            <InputSelect id="message-type" @bind-Value="_model.MessageType">
-                <option value="">Choose a message type</option>
-                @foreach (var messageType in Enum.GetValues<MessageType>())
-                {
-                    <option value="@messageType">@messageType.ToDisplayName()</option>
-                }
-            </InputSelect>
-            <ValidationMessage For="() => _model.MessageType" />
-        </div>
-    }
-
-    <div class="field">
-        <label for="sale-order">Sale order #</label>
-        <InputText id="sale-order"
-                   @bind-Value="_model.SaleOrderNumber"
-                   inputmode="numeric"
-                   pattern="[0-9]*"
-                   autocomplete="off" />
-        <ValidationMessage For="() => _model.SaleOrderNumber" />
-    </div>
-
-    <div class="field">
-        <label for="keywords">Keywords</label>
-        <KeywordInput Id="keywords" @bind-Value="_model.Keywords" />
-    </div>
-
-    @if (_saveError is not null)
-    {
-        <p class="form-error" role="alert">@_saveError</p>
-    }
-
-    <div class="actions">
-        <button type="button" class="btn" @onclick="Reset">Reset</button>
-        <button type="submit" class="btn btn-primary" disabled="@_saving">Submit</button>
-    </div>
-</EditForm>
-
-<RepDialog @ref="_repDialog" OnSaved="HandleRepSaved" />
+    </Actions>
+</EntryForm>
 
 @code {
   private EntryFormModel _model = new();
-  private List<RepOption> _reps = [];
   private bool _saving;
   private string? _saveError;
-
-  protected override async Task OnInitializedAsync()
-  {
-    await GetReps();
-  }
 
   private async Task HandleValidSubmitAsync()
   {
@@ -114,7 +24,7 @@
     _saveError = null;
     try
     {
-      await SaveEntryAsync(_model);
+      await EntryRepo.AddEntry(_model.ToEntity(), _model.Keywords);
       Reset();
     }
     catch (Exception ex)
@@ -128,32 +38,9 @@
     }
   }
 
-  private async Task SaveEntryAsync(EntryFormModel model)
-  {
-    var entry = model.ToEntity();
-    await EntryRepo.AddEntry(entry, model.Keywords);
-  }
-
   private void Reset()
   {
     _model = new();
     _saveError = null;
-  }
-
-  private RepDialog _repDialog = default!;
-
-  private void OpenAddRep() => _repDialog.Open();
-
-  private async Task HandleRepSaved(RepOption rep)
-  {
-    await GetReps();
-    _model.RepId = rep.Id;
-  }
-
-  private async Task GetReps()
-  {
-    _reps = (await RepRepo.GetReps())
-            .Select(r => new RepOption(r.Id, r.Name))
-            .ToList();
   }
   }

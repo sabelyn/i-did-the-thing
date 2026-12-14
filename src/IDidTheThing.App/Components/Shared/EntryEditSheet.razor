@@ -1,0 +1,141 @@
+@using IDidTheThing.Core.Data.Entities
+@using IDidTheThing.Core.Exceptions
+@implements IAsyncDisposable
+@inject IEntryRepository EntryRepo
+@inject IJSRuntime JS
+@inject ILogger<EntryEditSheet> Logger
+
+<dialog @ref="_dialog" class="sheet" aria-labelledby="edit-entry-title">
+    <div class="sheet-header">
+        <h2 id="edit-entry-title">Edit entry</h2>
+        <button type="button" class="btn btn-close" aria-label="Close" @onclick="CloseAsync">✕</button>
+    </div>
+
+    <EntryForm Model="_model"
+               OnValidSubmit="SaveAsync"
+               Error="@_error"
+               FormClass="sheet-form"
+               BodyClass="sheet-body stack">
+        <Actions>
+            <div class="actions sheet-actions">
+                <button type="button" class="btn delete-btn" disabled="@_saving" @onclick="ConfirmDelete">Delete</button>
+                <button type="submit" class="btn btn-primary" disabled="@_saving">Save</button>
+            </div>
+        </Actions>
+    </EntryForm>
+</dialog>
+
+<ConfirmDialog @ref="_confirmDialog" OnConfirm="DeleteAsync" />
+
+@code {
+  private const string DatabaseError = "Uh... Oops. The database broke. Try again.";
+
+  [Parameter] public EventCallback OnSaved { get; set; }
+  [Parameter] public EventCallback OnDeleted { get; set; }
+
+  private ElementReference _dialog;
+  private ConfirmDialog _confirmDialog = default!;
+  private IJSObjectReference? _module;
+  private EntryFormModel _model = new();
+  private string? _error;
+  private bool _saving;
+  private bool _pendingShow;
+
+  public void Open(EntryViewModel entry)
+  {
+    _model = EntryFormModel.From(entry);
+    _error = null;
+    _pendingShow = true;
+    StateHasChanged();
+  }
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!_pendingShow)
+    {
+      return;
+    }
+
+    _pendingShow = false;
+    _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./Components/Shared/EntryEditSheet.razor.js");
+    await _module.InvokeVoidAsync("show", _dialog);
+  }
+
+  private async Task SaveAsync()
+  {
+    _saving = true;
+    _error = null;
+    try
+    {
+      await EntryRepo.UpdateEntry(_model.ToEntity(), _model.Keywords);
+      await CloseAsync();
+      await OnSaved.InvokeAsync();
+    }
+    catch (NotFoundException<Entry>)
+    {
+      _error = "That entry doesn't exist anymore.";
+    }
+    catch (Exception ex)
+    {
+      Logger.LogError(ex, "Failed to update entry {EntryId}", _model.Id);
+      _error = DatabaseError;
+    }
+    finally
+    {
+      _saving = false;
+    }
+  }
+
+  private void ConfirmDelete() =>
+    _confirmDialog.Open("Delete this entry?", "This can't be undone.", "Delete");
+
+  private async Task DeleteAsync()
+  {
+    if (_model.Id is not int id)
+    {
+      return;
+    }
+
+    _saving = true;
+    _error = null;
+    try
+    {
+      await EntryRepo.DeleteEntry(id);
+      await CloseAsync();
+      await OnDeleted.InvokeAsync();
+    }
+    catch (Exception ex)
+    {
+      Logger.LogError(ex, "Failed to delete entry {EntryId}", id);
+      _error = DatabaseError;
+    }
+    finally
+    {
+      _saving = false;
+    }
+  }
+
+  private async Task CloseAsync()
+  {
+    if (_module is not null)
+    {
+      await _module.InvokeVoidAsync("close", _dialog);
+    }
+  }
+
+  public async ValueTask DisposeAsync()
+  {
+    if (_module is null)
+    {
+      return;
+    }
+
+    try
+    {
+      await _module.DisposeAsync();
+    }
+    catch (JSDisconnectedException)
+    {
+    }
+  }
+}

@@ -1,11 +1,12 @@
 @page "/history"
 @using System.Globalization
+@using IDidTheThing.Core.Data.Entities
 @using IDidTheThing.Core.Models
 @inject IEntryRepository EntryRepo
 @inject ILogger<History> Logger
 
 <div class="page-header">
-    <h1>History</h1>
+    <h1 tabindex="-1" @ref="_heading">History</h1>
     <button type="button"
             class="btn filter-btn"
             aria-haspopup="dialog"
@@ -18,6 +19,8 @@
         }
     </button>
 </div>
+
+<p class="visually-hidden" role="status">@_notice</p>
 
 <div class="summary">
     <p role="status" class="muted">@SummaryText</p>
@@ -73,6 +76,10 @@
                             </ul>
                         }
                     </div>
+                    <button type="button"
+                            class="entry-edit"
+                            aria-label="@EditLabel(entry)"
+                            @onclick="() => OpenEdit(entry)">Edit</button>
                 </li>
             }
         </ul>
@@ -87,6 +94,7 @@
 }
 
 <HistoryFilters @ref="_filterSheet" Value="_filters" OnApply="ApplyFiltersAsync" />
+<EntryEditSheet @ref="_editSheet" OnSaved="HandleSavedAsync" OnDeleted="HandleDeletedAsync" />
 
 @code {
   private const int PageSize = 50;
@@ -94,6 +102,10 @@
   private readonly List<EntryViewModel> _entries = [];
   private HistoryFilterModel _filters = new();
   private HistoryFilters _filterSheet = default!;
+  private EntryEditSheet _editSheet = default!;
+  private ElementReference _heading;
+  private bool _focusHeading;
+  private string? _notice;
   private int _page;
   private int _total;
   private bool _hasNext;
@@ -127,12 +139,44 @@
 
   private Task LoadMoreAsync() => LoadAsync(_page + 1);
 
-  private async Task LoadAsync(int page)
+  private Task LoadAsync(int page) => LoadPagesAsync(page, page, clearFirst: page == 1);
+
+  private Task ReloadAsync() => LoadPagesAsync(1, Math.Max(_page, 1), clearFirst: false);
+
+  private void OpenEdit(EntryViewModel entry)
+  {
+    _notice = null;
+    _editSheet.Open(entry);
+  }
+
+  private async Task HandleSavedAsync()
+  {
+    _notice = "Entry saved.";
+    await ReloadAsync();
+  }
+
+  private async Task HandleDeletedAsync()
+  {
+    _notice = "Entry deleted.";
+    _focusHeading = true;
+    await ReloadAsync();
+  }
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (_focusHeading)
+    {
+      _focusHeading = false;
+      await _heading.FocusAsync();
+    }
+  }
+
+  private async Task LoadPagesAsync(int firstPage, int lastPage, bool clearFirst)
   {
     var requestId = ++_requestId;
     _loading = true;
     _error = null;
-    if (page == 1)
+    if (clearFirst)
     {
       _entries.Clear();
       _hasNext = false;
@@ -140,14 +184,29 @@
 
     try
     {
-      var result = await EntryRepo.ListEntries(_filters.ToOptions(page, PageSize));
-      if (requestId != _requestId)
+      var loaded = new List<EntryViewModel>();
+      Paginated<Entry>? result = null;
+      for (var page = firstPage; page <= lastPage; page++)
       {
-        return;
+        result = await EntryRepo.ListEntries(_filters.ToOptions(page, PageSize));
+        if (requestId != _requestId)
+        {
+          return;
+        }
+
+        loaded.AddRange(result.Data.Select(EntryViewModel.From));
+        if (!result.HasNext)
+        {
+          break;
+        }
       }
 
-      _entries.AddRange(result.Data.Select(EntryViewModel.From));
-      _page = result.Page;
+      if (firstPage == 1)
+      {
+        _entries.Clear();
+      }
+      _entries.AddRange(loaded);
+      _page = result!.Page;
       _total = result.Total;
       _hasNext = result.HasNext;
     }
@@ -186,6 +245,10 @@
     var format = day.Year == today.Year ? "dddd, MMM d" : "dddd, MMM d, yyyy";
     return day.ToString(format, CultureInfo.InvariantCulture);
   }
+
+  private static string EditLabel(EntryViewModel entry) =>
+    $"Edit {(entry.IsTask ? entry.TaskType.Value.ToDisplayName() : entry.MessageType.Value.ToDisplayName())} " +
+    $"{(entry.IsTask ? "task" : "message")} at {entry.LoggedAt.ToString("h:mm tt", CultureInfo.InvariantCulture)}";
 
   private static IEnumerable<string> MetaParts(EntryViewModel entry)
   {

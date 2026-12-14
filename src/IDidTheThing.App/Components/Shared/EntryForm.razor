@@ -1,0 +1,153 @@
+@inject IRepRepository RepRepo
+
+<EditForm Model="Model" OnValidSubmit="OnValidSubmit" class="@FormClass">
+    <DataAnnotationsValidator />
+
+    <div class="@BodyClass">
+        @if (Model.IsEditing)
+        {
+            <div class="field">
+                <label for="logged-at">When</label>
+                <InputDate id="logged-at" Type="InputDateType.DateTimeLocal" @bind-Value="Model.LoggedAt" />
+                <ValidationMessage For="() => Model.LoggedAt" />
+            </div>
+        }
+
+        <div class="field">
+            <label for="inbox">Inbox</label>
+            <InputSelect id="inbox" @bind-Value="Model.Inbox">
+                <option value="">Choose an inbox</option>
+                @foreach (var inbox in Enum.GetValues<Inbox>())
+                {
+                    <option value="@inbox">@inbox.ToDisplayName()</option>
+                }
+            </InputSelect>
+            <ValidationMessage For="() => Model.Inbox" />
+        </div>
+
+        <div class="field">
+            <label for="rep">Rep</label>
+            <div class="rep-row">
+                <InputSelect id="rep" @bind-Value="Model.RepId">
+                    <option value="">Choose a rep</option>
+                    @foreach (var rep in _activeReps)
+                    {
+                        <option value="@rep.Id">@rep.Name</option>
+                    }
+                    @if (CurrentRemovedRep is { } removed)
+                    {
+                        <option value="@removed.Id">@removed.Name (removed)</option>
+                    }
+                </InputSelect>
+                <button type="button" class="btn btn-icon" aria-label="Add rep" @onclick="OpenAddRep">+</button>
+            </div>
+            <ValidationMessage For="() => Model.RepId" />
+        </div>
+
+        <label class="check">
+            <InputCheckbox @bind-Value="Model.IsTask" />
+            <span>Task</span>
+        </label>
+
+        @if (Model.IsTask)
+        {
+            <div class="field">
+                <label for="task-type">Task type</label>
+                <InputSelect id="task-type" @bind-Value="Model.TaskType">
+                    <option value="">Choose a task type</option>
+                    @foreach (var taskType in Enum.GetValues<TaskType>())
+                    {
+                        <option value="@taskType">@taskType.ToDisplayName()</option>
+                    }
+                </InputSelect>
+                <ValidationMessage For="() => Model.TaskType" />
+            </div>
+        }
+        else
+        {
+            <div class="field">
+                <label for="message-type">Message type</label>
+                <InputSelect id="message-type" @bind-Value="Model.MessageType">
+                    <option value="">Choose a message type</option>
+                    @foreach (var messageType in Enum.GetValues<MessageType>())
+                    {
+                        <option value="@messageType">@messageType.ToDisplayName()</option>
+                    }
+                </InputSelect>
+                <ValidationMessage For="() => Model.MessageType" />
+            </div>
+        }
+
+        <div class="field">
+            <label for="sale-order">Sale order #</label>
+            <InputText id="sale-order"
+                       @bind-Value="Model.SaleOrderNumber"
+                       inputmode="numeric"
+                       pattern="[0-9]*"
+                       autocomplete="off" />
+            <ValidationMessage For="() => Model.SaleOrderNumber" />
+        </div>
+
+        <div class="field">
+            <label for="keywords">Keywords</label>
+            <KeywordInput Id="keywords" @bind-Value="Model.Keywords" />
+        </div>
+
+        @if (Error is not null)
+        {
+            <p class="form-error" role="alert">@Error</p>
+        }
+    </div>
+
+    @Actions
+</EditForm>
+
+<RepDialog @ref="_repDialog" OnSaved="HandleRepSaved" />
+
+@code {
+  [Parameter, EditorRequired] public EntryFormModel Model { get; set; } = new();
+  [Parameter] public EventCallback OnValidSubmit { get; set; }
+  [Parameter] public RenderFragment? Actions { get; set; }
+  [Parameter] public string? Error { get; set; }
+  [Parameter] public string FormClass { get; set; } = "stack";
+  [Parameter] public string BodyClass { get; set; } = "stack";
+
+  private RepDialog _repDialog = default!;
+  private List<RepOption> _activeReps = [];
+  private List<RepOption> _removedReps = [];
+  private EntryFormModel? _trackedModel;
+  private int? _initialRepId;
+
+  private RepOption? CurrentRemovedRep => _removedReps.FirstOrDefault(r => r.Id == _initialRepId);
+
+  protected override async Task OnInitializedAsync()
+  {
+    await LoadRepsAsync();
+  }
+
+  protected override void OnParametersSet()
+  {
+    if (ReferenceEquals(Model, _trackedModel))
+    {
+      return;
+    }
+
+    _trackedModel = Model;
+    _initialRepId = Model.RepId;
+  }
+
+  private void OpenAddRep() => _repDialog.Open();
+
+  private async Task HandleRepSaved(RepOption rep)
+  {
+    await LoadRepsAsync();
+    Model.RepId = rep.Id;
+  }
+
+  private async Task LoadRepsAsync()
+  {
+    var reps = await RepRepo.GetReps(includeRemoved: true);
+    _activeReps = reps.Where(r => !r.IsRemoved).Select(r => new RepOption(r.Id, r.Name)).ToList();
+    _removedReps = reps.Where(r => r.IsRemoved).Select(r => new RepOption(r.Id, r.Name)).ToList();
+  }
+}

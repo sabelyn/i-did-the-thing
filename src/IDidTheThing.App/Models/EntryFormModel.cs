@@ -7,6 +7,26 @@ using Validation;
 
 public sealed class EntryFormModel
 {
+  public static EntryFormModel From(EntryViewModel entry) => new()
+  {
+    Id = entry.Id,
+    Inbox = entry.Inbox,
+    RepId = entry.RepId,
+    IsTask = entry.IsTask,
+    TaskType = entry.TaskType,
+    MessageType = entry.MessageType,
+    SaleOrderNumber = entry.SaleOrderNumber,
+    Keywords = [.. entry.Keywords],
+    LoggedAt = entry.LoggedAt
+  };
+
+  public int? Id { get; init; }
+
+  public bool IsEditing => Id is not null;
+
+  [RequiredWhen(nameof(IsEditing), true, ErrorMessage = "Pick when you did it.")]
+  public DateTime? LoggedAt { get; set; }
+
   [Required(ErrorMessage = "Pick an inbox.")]
   public Inbox? Inbox { get; set; }
 
@@ -40,6 +60,8 @@ public sealed class EntryFormModel
 
     return new()
     {
+      Id = Id ?? 0,
+      LoggedAt = LoggedAt?.ToUniversalTime() ?? DateTime.UtcNow,
       Inbox = (Inbox)Inbox,
       RepId = (int)RepId,
       TaskType = IsTask ? TaskType : null,

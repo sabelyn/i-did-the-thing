@@ -3,6 +3,7 @@ namespace IDidTheThing.Core.Repositories;
 using Contracts;
 using Data;
 using Data.Entities;
+using Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Models;
 
@@ -18,6 +19,12 @@ public sealed class EntryRepository(IDbContextFactory<AppDbContext> _dbFactory, 
 
     dbContext.Entries.Add(entry);
     await dbContext.SaveChangesAsync();
+  }
+
+  public async Task DeleteEntry(int id)
+  {
+    await using var dbContext = await _dbFactory.CreateDbContextAsync();
+    await dbContext.Entries.Where(e => e.Id == id).ExecuteDeleteAsync();
   }
 
   public async Task<Paginated<Entry>> ListEntries(EntryFilterOptions? options = null)
@@ -97,5 +104,30 @@ public sealed class EntryRepository(IDbContextFactory<AppDbContext> _dbFactory, 
     }
 
     return q;
+  }
+
+  public async Task UpdateEntry(Entry entry, List<string> keywords)
+  {
+    await using var dbContext = await _dbFactory.CreateDbContextAsync();
+    var toUpdate = await dbContext.Entries
+      .Include(e => e.Keywords)
+      .FirstOrDefaultAsync(e => e.Id == entry.Id);
+    if (toUpdate is null)
+    {
+      throw new NotFoundException<Entry>(entry.Id);
+    }
+
+    await _keywordRepo.AddMissingKeywords(keywords);
+    var kws = keywords.Select(k => k.Trim().ToLowerInvariant()).ToHashSet();
+
+    toUpdate.Inbox = entry.Inbox;
+    toUpdate.RepId = entry.RepId;
+    toUpdate.TaskType = entry.TaskType;
+    toUpdate.MessageType = !entry.IsTask ? entry.MessageType : null;
+    toUpdate.SaleOrderNumber = entry.SaleOrderNumber;
+    toUpdate.LoggedAt = entry.LoggedAt;
+    toUpdate.Keywords = await dbContext.Keywords.Where(k => kws.Contains(k.Value)).ToListAsync();
+
+    await dbContext.SaveChangesAsync();
   }
 }
