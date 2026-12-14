@@ -30,3 +30,12 @@
     margin: 0;
     accent-color: var(--accent);
 }
+
+.form-error {
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    color: var(--danger);
+    background: var(--surface-raised);
+    border: 1px solid var(--danger);
+    border-radius: var(--radius);
+}

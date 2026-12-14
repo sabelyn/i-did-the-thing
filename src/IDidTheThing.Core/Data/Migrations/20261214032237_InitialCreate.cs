@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace IDidTheThing.Core.Migrations
+namespace IDidTheThing.Core.Data.Migrations
 {
     /// <inheritdoc />
     public partial class InitialCreate : Migration

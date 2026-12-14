@@ -8,10 +8,10 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 #nullable disable
 
-namespace IDidTheThing.Core.Migrations
+namespace IDidTheThing.Core.Data.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261214025655_InitialCreate")]
+    [Migration("20261214032237_InitialCreate")]
     partial class InitialCreate
     {
         /// <inheritdoc />

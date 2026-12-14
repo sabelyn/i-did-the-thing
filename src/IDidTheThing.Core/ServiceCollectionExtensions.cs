@@ -13,7 +13,8 @@ public static class ServiceCollectionExtensions
   {
     services.AddDbContextFactory<AppDbContext>(options =>
         options.UseSqlite($"Data Source={databasePath}"));
-    services.AddSingleton<IKeywordRepository, KeywordRepository>()
+    services.AddSingleton<IEntryRepository, EntryRepository>()
+      .AddSingleton<IKeywordRepository, KeywordRepository>()
       .AddSingleton<IRepRepository, RepRepository>();
 
     return services;
