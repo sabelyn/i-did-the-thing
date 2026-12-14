@@ -1,0 +1,242 @@
+@implements IAsyncDisposable
+@inject IKeywordRepository KeywordRepo
+@inject IJSRuntime JS
+
+<div class="keyword-input">
+    <div class="combo">
+        <input @ref="_input"
+               id="@_id"
+               type="text"
+               role="combobox"
+               aria-autocomplete="list"
+               aria-expanded="@(IsOpen ? "true" : "false")"
+               aria-controls="@ListId"
+               aria-activedescendant="@(IsOpen && _activeIndex >= 0 ? OptionId(_activeIndex) : null)"
+               placeholder="Type, then space to add"
+               autocomplete="off"
+               autocapitalize="none"
+               autocorrect="off"
+               spellcheck="false"
+               @bind:get="_text"
+               @bind:set="SetTextAsync"
+               @bind:event="oninput"
+               @onkeydown="HandleKeyDownAsync"
+               @onblur="HandleBlurAsync" />
+
+        <ul @ref="_list" id="@ListId" role="listbox" class="suggestions" aria-label="Keyword suggestions" hidden="@(!IsOpen)">
+            @for (var i = 0; i < _suggestions.Count; i++)
+            {
+                var index = i;
+                var suggestion = _suggestions[index];
+                <li id="@OptionId(index)"
+                    role="option"
+                    aria-selected="@(index == _activeIndex ? "true" : "false")"
+                    class="@(index == _activeIndex ? "active" : null)"
+                    @onmousedown:preventDefault
+                    @onclick="() => SelectAsync(suggestion)">
+                    @suggestion
+                </li>
+            }
+        </ul>
+    </div>
+
+    <ul @ref="_chips" class="chips" aria-label="Keywords added" hidden="@(Value.Count == 0)">
+        @foreach (var keyword in Value)
+        {
+            <li @key="keyword" class="chip">
+                <span>@keyword</span>
+                <button type="button"
+                        class="chip-remove"
+                        aria-label="Remove @keyword"
+                        @onclick="() => RemoveAsync(keyword)">✕</button>
+            </li>
+        }
+    </ul>
+
+    <div class="visually-hidden" aria-live="polite">@_status</div>
+</div>
+
+@code {
+  private const int MaxSuggestions = 5;
+
+  [Parameter] public string? Id { get; set; }
+  [Parameter] public List<string> Value { get; set; } = [];
+  [Parameter] public EventCallback<List<string>> ValueChanged { get; set; }
+
+  private readonly string _fallbackId = $"keywords-{Guid.NewGuid():N}";
+  private string _id = "";
+  private string _text = "";
+  private List<string> _suggestions = [];
+  private int _activeIndex = -1;
+  private string _status = "";
+  private int? _pendingFocusIndex;
+  private bool _pendingReveal;
+  private ElementReference _input;
+  private ElementReference _list;
+  private ElementReference _chips;
+  private IJSObjectReference? _module;
+
+  private bool IsOpen => _suggestions.Count > 0;
+  private string ListId => $"{_id}-suggestions";
+  private string OptionId(int index) => $"{_id}-option-{index}";
+
+  protected override void OnParametersSet() => _id = Id ?? _fallbackId;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender)
+    {
+      _module = await JS.InvokeAsync<IJSObjectReference>("import", "./Components/Shared/KeywordInput.razor.js");
+      await _module.InvokeVoidAsync("init", _input);
+    }
+
+    if (_pendingFocusIndex is int index && _module is not null)
+    {
+      _pendingFocusIndex = null;
+      await _module.InvokeVoidAsync("focusRemoveButton", _chips, _input, index);
+    }
+
+    if (_pendingReveal && IsOpen && _module is not null)
+    {
+      _pendingReveal = false;
+      await _module.InvokeVoidAsync("reveal", _list, _activeIndex);
+    }
+  }
+
+  private async Task SetTextAsync(string? value)
+  {
+    var parts = (value ?? "").Split();
+    _text = parts[^1];
+    if (parts.Length > 1)
+    {
+      await AddKeywordsAsync(parts[..^1]);
+    }
+    await RefreshSuggestionsAsync();
+  }
+
+  private async Task RefreshSuggestionsAsync()
+  {
+    _activeIndex = -1;
+    var prefix = _text.Trim();
+    if (prefix.Length == 0)
+    {
+      _suggestions = [];
+      return;
+    }
+
+    var found = await KeywordRepo.GetKeywords(prefix);
+    if (_text.Trim() != prefix)
+    {
+      return;
+    }
+
+    _suggestions = found.Where(kw => !Value.Contains(kw)).Take(MaxSuggestions).ToList();
+    _pendingReveal = IsOpen;
+  }
+
+  private async Task HandleKeyDownAsync(KeyboardEventArgs e)
+  {
+    switch (e.Key)
+    {
+      case "ArrowDown" when IsOpen:
+        _activeIndex = (_activeIndex + 1) % _suggestions.Count;
+        _pendingReveal = true;
+        break;
+      case "ArrowUp" when IsOpen:
+        _activeIndex = _activeIndex <= 0 ? _suggestions.Count - 1 : _activeIndex - 1;
+        _pendingReveal = true;
+        break;
+      case "Escape" when IsOpen:
+        CloseSuggestions();
+        break;
+      case "Enter" when IsOpen && _activeIndex >= 0:
+        await SelectAsync(_suggestions[_activeIndex]);
+        break;
+      case "Enter":
+        await CommitTextAsync();
+        break;
+    }
+  }
+
+  private async Task HandleBlurAsync()
+  {
+    CloseSuggestions();
+    await CommitTextAsync();
+  }
+
+  private async Task SelectAsync(string keyword)
+  {
+    _text = "";
+    CloseSuggestions();
+    await AddKeywordsAsync([keyword]);
+  }
+
+  private async Task CommitTextAsync()
+  {
+    var text = _text;
+    _text = "";
+    CloseSuggestions();
+    await AddKeywordsAsync([text]);
+  }
+
+  private void CloseSuggestions()
+  {
+    _suggestions = [];
+    _activeIndex = -1;
+  }
+
+  private async Task AddKeywordsAsync(IEnumerable<string> candidates)
+  {
+    var next = Value.ToList();
+    var added = new List<string>();
+    foreach (var keyword in candidates.Select(Normalize).Where(kw => kw.Length > 0))
+    {
+      if (!next.Contains(keyword))
+      {
+        next.Add(keyword);
+        added.Add(keyword);
+      }
+    }
+
+    if (added.Count == 0)
+    {
+      return;
+    }
+
+    _status = $"Added {string.Join(", ", added)}";
+    await ValueChanged.InvokeAsync(next);
+  }
+
+  private async Task RemoveAsync(string keyword)
+  {
+    var index = Value.IndexOf(keyword);
+    if (index < 0)
+    {
+      return;
+    }
+
+    var next = Value.ToList();
+    next.RemoveAt(index);
+    _status = $"Removed {keyword}";
+    _pendingFocusIndex = index;
+    await ValueChanged.InvokeAsync(next);
+  }
+
+  private static string Normalize(string keyword) => keyword.Trim().ToLowerInvariant();
+
+  public async ValueTask DisposeAsync()
+  {
+    if (_module is null)
+    {
+      return;
+    }
+
+    try
+    {
+      await _module.DisposeAsync();
+    }
+    catch (JSDisconnectedException)
+    {
+    }
+  }
+}
