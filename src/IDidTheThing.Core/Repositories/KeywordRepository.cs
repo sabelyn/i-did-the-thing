@@ -50,6 +50,8 @@ public sealed class KeywordRepository(IDbContextFactory<AppDbContext> _dbFactory
     return found;
   }
 
+  public void InvalidateCache() => _kwLookup = null;
+
   private async Task<KeywordLookup> BuildKeywordLookup()
   {
     await using var dbContext = await _dbFactory.CreateDbContextAsync();

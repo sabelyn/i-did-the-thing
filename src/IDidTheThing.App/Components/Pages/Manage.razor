@@ -408,7 +408,7 @@
     catch (InvalidBackupException ex)
     {
       Logger.LogWarning(ex, "Rejected backup file {FileName}", file.FileName);
-      _backupError = "That file doesn't look like a backup from this app. Nothing was changed.";
+      _backupError = $"{ex.Message} Nothing was changed.";
     }
     catch (Exception ex)
     {
