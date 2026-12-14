@@ -1,0 +1,70 @@
+.sheet {
+    width: 100%;
+    max-width: 36rem;
+    max-height: 90vh;
+    margin: auto auto 0;
+    padding: 0;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-bottom: none;
+    border-radius: var(--radius) var(--radius) 0 0;
+    overflow: hidden;
+}
+
+.sheet[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+.sheet::backdrop {
+    background: rgb(10 8 6 / 0.75);
+}
+
+.sheet ::deep .sheet-form {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.sheet-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+    border-bottom: 1px solid var(--border);
+}
+
+.sheet-header h2 {
+    margin: 0;
+    font-size: 1.25rem;
+}
+
+.btn-close {
+    width: var(--tap-size);
+    padding: 0;
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-size: 1.25rem;
+}
+
+.sheet-body {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--space-4);
+}
+
+.sheet-body ::deep input:not([type=checkbox]),
+.sheet-body ::deep select {
+    background: var(--bg);
+}
+
+.sheet-actions {
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--border);
+}

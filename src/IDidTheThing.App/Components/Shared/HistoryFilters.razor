@@ -1,0 +1,184 @@
+@implements IAsyncDisposable
+@inject IRepRepository RepRepo
+@inject IJSRuntime JS
+
+<dialog @ref="_dialog" class="sheet" aria-labelledby="filters-title">
+    <EditForm Model="_draft" OnSubmit="ApplyAsync" class="sheet-form">
+        <div class="sheet-header">
+            <h2 id="filters-title">Filters</h2>
+            <button type="button" class="btn btn-close" aria-label="Close filters" @onclick="CloseAsync">✕</button>
+        </div>
+
+        <div class="sheet-body stack">
+            <div class="field">
+                <label for="filter-from">From</label>
+                <InputDate id="filter-from" Type="InputDateType.DateTimeLocal" @bind-Value="_draft.From" />
+            </div>
+
+            <div class="field">
+                <label for="filter-to">To</label>
+                <InputDate id="filter-to" Type="InputDateType.DateTimeLocal" @bind-Value="_draft.To" />
+            </div>
+
+            <div class="field">
+                <label for="filter-inbox">Inbox</label>
+                <InputSelect id="filter-inbox" @bind-Value="_draft.Inbox">
+                    <option value="">Any inbox</option>
+                    @foreach (var inbox in Enum.GetValues<Inbox>())
+                    {
+                        <option value="@inbox">@inbox.ToDisplayName()</option>
+                    }
+                </InputSelect>
+            </div>
+
+            <div class="field">
+                <label for="filter-rep">Rep</label>
+                <InputSelect id="filter-rep" @bind-Value="_draft.RepId">
+                    <option value="">Any rep</option>
+                    @foreach (var rep in _reps)
+                    {
+                        <option value="@rep.Id">@rep.Name</option>
+                    }
+                </InputSelect>
+            </div>
+
+            <div class="field">
+                <label for="filter-kind">Tasks or messages</label>
+                <select id="filter-kind" @bind:get="KindValue" @bind:set="SetKind">
+                    <option value="">Both</option>
+                    <option value="tasks">Tasks</option>
+                    <option value="messages">Messages</option>
+                </select>
+            </div>
+
+            @if (_draft.IsTask == true)
+            {
+                <div class="field">
+                    <label for="filter-task-type">Task type</label>
+                    <InputSelect id="filter-task-type" @bind-Value="_draft.TaskType">
+                        <option value="">Any task type</option>
+                        @foreach (var taskType in Enum.GetValues<TaskType>())
+                        {
+                            <option value="@taskType">@taskType.ToDisplayName()</option>
+                        }
+                    </InputSelect>
+                </div>
+            }
+            else if (_draft.IsTask == false)
+            {
+                <div class="field">
+                    <label for="filter-message-type">Message type</label>
+                    <InputSelect id="filter-message-type" @bind-Value="_draft.MessageType">
+                        <option value="">Any message type</option>
+                        @foreach (var messageType in Enum.GetValues<MessageType>())
+                        {
+                            <option value="@messageType">@messageType.ToDisplayName()</option>
+                        }
+                    </InputSelect>
+                </div>
+            }
+
+            <div class="field">
+                <label for="filter-sale-order">Sale order #</label>
+                <InputText id="filter-sale-order"
+                           @bind-Value="_draft.SaleOrderNumber"
+                           inputmode="numeric"
+                           pattern="[0-9]*"
+                           autocomplete="off" />
+            </div>
+
+            <div class="field">
+                <label for="filter-keywords">Keywords</label>
+                <KeywordInput Id="filter-keywords" @bind-Value="_draft.Keywords" />
+            </div>
+        </div>
+
+        <div class="actions sheet-actions">
+            <button type="button" class="btn" @onclick="Reset">Reset</button>
+            <button type="submit" class="btn btn-primary">Apply</button>
+        </div>
+    </EditForm>
+</dialog>
+
+@code {
+  [Parameter, EditorRequired] public HistoryFilterModel Value { get; set; } = new();
+  [Parameter] public EventCallback<HistoryFilterModel> OnApply { get; set; }
+
+  private ElementReference _dialog;
+  private IJSObjectReference? _module;
+  private HistoryFilterModel _draft = new();
+  private List<RepOption> _reps = [];
+  private bool _pendingShow;
+
+  protected override async Task OnInitializedAsync()
+  {
+    _reps = (await RepRepo.GetReps(includeRemoved: true))
+            .Select(r => new RepOption(r.Id, r.Name))
+            .ToList();
+  }
+
+  public void Open()
+  {
+    _draft = Value.Clone();
+    _pendingShow = true;
+    StateHasChanged();
+  }
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!_pendingShow)
+    {
+      return;
+    }
+
+    _pendingShow = false;
+    _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./Components/Shared/HistoryFilters.razor.js");
+    await _module.InvokeVoidAsync("show", _dialog);
+  }
+
+  private string KindValue => _draft.IsTask switch
+  {
+    true => "tasks",
+    false => "messages",
+    null => ""
+  };
+
+  private void SetKind(string value) => _draft.IsTask = value switch
+  {
+    "tasks" => true,
+    "messages" => false,
+    _ => null
+  };
+
+  private void Reset() => _draft = new();
+
+  private async Task ApplyAsync()
+  {
+    await CloseAsync();
+    await OnApply.InvokeAsync(_draft.Clone());
+  }
+
+  private async Task CloseAsync()
+  {
+    if (_module is not null)
+    {
+      await _module.InvokeVoidAsync("close", _dialog);
+    }
+  }
+
+  public async ValueTask DisposeAsync()
+  {
+    if (_module is null)
+    {
+      return;
+    }
+
+    try
+    {
+      await _module.DisposeAsync();
+    }
+    catch (JSDisconnectedException)
+    {
+    }
+  }
+}

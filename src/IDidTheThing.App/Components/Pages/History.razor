@@ -1,5 +1,202 @@
 @page "/history"
+@using System.Globalization
+@using IDidTheThing.Core.Models
+@inject IEntryRepository EntryRepo
+@inject ILogger<History> Logger
 
-<h1>History</h1>
+<div class="page-header">
+    <h1>History</h1>
+    <button type="button"
+            class="btn filter-btn"
+            aria-haspopup="dialog"
+            aria-label="@FilterButtonLabel"
+            @onclick="OpenFilters">
+        <span>Filters</span>
+        @if (_filters.ActiveCount > 0)
+        {
+            <span class="badge" aria-hidden="true">@_filters.ActiveCount</span>
+        }
+    </button>
+</div>
 
-<p class="muted">Search, filters, and totals go here.</p>
+<div class="summary">
+    <p role="status" class="muted">@SummaryText</p>
+    @if (_filters.ActiveCount > 0)
+    {
+        <button type="button" class="link-btn" @onclick="ClearFiltersAsync">Clear filters</button>
+    }
+</div>
+
+@if (_error is not null)
+{
+    <p class="form-error" role="alert">@_error</p>
+}
+
+@if (!_loading && _entries.Count == 0 && _error is null)
+{
+    <p class="empty">
+        @(_filters.ActiveCount > 0 ? "Nothing matches those filters." : "Nothing logged yet. Go do the thing!")
+    </p>
+}
+
+@foreach (var day in Days())
+{
+    <section class="day">
+        <h2 class="day-heading">@DayLabel(day.Key)</h2>
+        <ul class="entries">
+            @foreach (var entry in day)
+            {
+                <li @key="entry.Id" class="entry">
+                    <time class="entry-time" datetime="@entry.LoggedAt.ToString("o")">
+                        @entry.LoggedAt.ToString("h:mm tt", CultureInfo.InvariantCulture)
+                    </time>
+                    <div class="entry-body">
+                        <p class="entry-title">
+                            @(entry.IsTask ? entry.TaskType.Value.ToDisplayName() : entry.MessageType.Value.ToDisplayName())
+                            <span class="kind">@(entry.IsTask ? "Task" : "Message")</span>
+                        </p>
+                        <p class="entry-meta">
+                            <span class="meta-parts">
+                                @foreach (var part in MetaParts(entry))
+                                {
+                                    <span class="meta-part"><span class="sep" aria-hidden="true">·</span>@part</span>
+                                }
+                            </span>
+                        </p>
+                        @if (entry.Keywords.Count > 0)
+                        {
+                            <ul class="keywords" aria-label="Keywords">
+                                @foreach (var keyword in entry.Keywords)
+                                {
+                                    <li>@keyword</li>
+                                }
+                            </ul>
+                        }
+                    </div>
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+@if (_hasNext || _loading)
+{
+    <button type="button" class="btn btn-block load-more" disabled="@_loading" @onclick="LoadMoreAsync">
+        @(_loading ? "Loading…" : "Load more")
+    </button>
+}
+
+<HistoryFilters @ref="_filterSheet" Value="_filters" OnApply="ApplyFiltersAsync" />
+
+@code {
+  private const int PageSize = 50;
+
+  private readonly List<EntryViewModel> _entries = [];
+  private HistoryFilterModel _filters = new();
+  private HistoryFilters _filterSheet = default!;
+  private int _page;
+  private int _total;
+  private bool _hasNext;
+  private bool _loading;
+  private string? _error;
+  private int _requestId;
+
+  private string FilterButtonLabel => _filters.ActiveCount switch
+  {
+    0 => "Filters",
+    var n => $"Filters, {n} active"
+  };
+
+  private string SummaryText => _loading && _entries.Count == 0
+    ? "Loading…"
+    : _total == 1 ? "1 entry" : _entries.Count < _total
+      ? $"Showing {_entries.Count} of {_total} entries"
+      : $"{_total} entries";
+
+  protected override Task OnInitializedAsync() => LoadAsync(1);
+
+  private void OpenFilters() => _filterSheet.Open();
+
+  private Task ApplyFiltersAsync(HistoryFilterModel filters)
+  {
+    _filters = filters;
+    return LoadAsync(1);
+  }
+
+  private Task ClearFiltersAsync() => ApplyFiltersAsync(new());
+
+  private Task LoadMoreAsync() => LoadAsync(_page + 1);
+
+  private async Task LoadAsync(int page)
+  {
+    var requestId = ++_requestId;
+    _loading = true;
+    _error = null;
+    if (page == 1)
+    {
+      _entries.Clear();
+      _hasNext = false;
+    }
+
+    try
+    {
+      var result = await EntryRepo.ListEntries(_filters.ToOptions(page, PageSize));
+      if (requestId != _requestId)
+      {
+        return;
+      }
+
+      _entries.AddRange(result.Data.Select(EntryViewModel.From));
+      _page = result.Page;
+      _total = result.Total;
+      _hasNext = result.HasNext;
+    }
+    catch (Exception ex)
+    {
+      Logger.LogError(ex, "Failed to load entries");
+      if (requestId == _requestId)
+      {
+        _error = "Couldn't load your history. Try again in a sec.";
+      }
+    }
+    finally
+    {
+      if (requestId == _requestId)
+      {
+        _loading = false;
+      }
+    }
+  }
+
+  private IEnumerable<IGrouping<DateOnly, EntryViewModel>> Days() =>
+    _entries.GroupBy(e => DateOnly.FromDateTime(e.LoggedAt));
+
+  private static string DayLabel(DateOnly day)
+  {
+    var today = DateOnly.FromDateTime(DateTime.Now);
+    if (day == today)
+    {
+      return "Today";
+    }
+    if (day == today.AddDays(-1))
+    {
+      return "Yesterday";
+    }
+
+    var format = day.Year == today.Year ? "dddd, MMM d" : "dddd, MMM d, yyyy";
+    return day.ToString(format, CultureInfo.InvariantCulture);
+  }
+
+  private static IEnumerable<string> MetaParts(EntryViewModel entry)
+  {
+    yield return entry.Inbox.ToDisplayName();
+    if (entry.RepName is not null)
+    {
+      yield return entry.RepName;
+    }
+    if (entry.SaleOrderNumber is not null)
+    {
+      yield return $"SO #{entry.SaleOrderNumber}";
+    }
+  }
+}

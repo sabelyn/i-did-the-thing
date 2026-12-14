@@ -164,6 +164,15 @@ input::placeholder, textarea::placeholder {
     color: var(--text-muted);
 }
 
+.form-error {
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    color: var(--danger);
+    background: var(--surface-raised);
+    border: 1px solid var(--danger);
+    border-radius: var(--radius);
+}
+
 .valid.modified:not([type=checkbox]) {
     border-color: var(--success);
 }

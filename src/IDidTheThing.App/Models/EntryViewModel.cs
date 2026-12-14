@@ -11,6 +11,7 @@ public sealed record class EntryViewModel
     Id = entry.Id,
     Inbox = entry.Inbox,
     Keywords = entry.Keywords.Select(k => k.Value).ToList(),
+    LoggedAt = DateTime.SpecifyKind(entry.LoggedAt, DateTimeKind.Utc).ToLocalTime(),
     MessageType = entry.IsTask ? null : entry.MessageType,
     RepName = entry.Rep?.Name,
     SaleOrderNumber = entry.SaleOrderNumber,
@@ -20,6 +21,7 @@ public sealed record class EntryViewModel
   public required int Id { get; init; }
   public required Inbox Inbox { get; init; }
   public List<string> Keywords { get; init; } = [];
+  public required DateTime LoggedAt { get; init; }
   public MessageType? MessageType { get; set; }
   public string? RepName { get; init; }
   public string? SaleOrderNumber { get; init; }

@@ -20,7 +20,7 @@ public sealed class EntryRepository(IDbContextFactory<AppDbContext> _dbFactory, 
     await dbContext.SaveChangesAsync();
   }
 
-  public async Task<(List<Entry> Entries, int Total)> ListEntries(EntryFilterOptions? options = null)
+  public async Task<Paginated<Entry>> ListEntries(EntryFilterOptions? options = null)
   {
     var opts = options ?? new();
     await using var dbContext = await _dbFactory.CreateDbContextAsync();
@@ -37,7 +37,12 @@ public sealed class EntryRepository(IDbContextFactory<AppDbContext> _dbFactory, 
       .Include(e => e.Keywords)
       .ToListAsync();
 
-    return (entries, total);
+    return new(entries)
+    {
+      Page = page,
+      Limit = limit,
+      Total = total
+    };
   }
 
   private static IQueryable<Entry> ApplyFilters(IQueryable<Entry> query, EntryFilterOptions options)

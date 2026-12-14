@@ -6,5 +6,5 @@ using Models;
 public interface IEntryRepository
 {
   Task AddEntry(Entry entry, List<string> keywords);
-  Task<(List<Entry> Entries, int Total)> ListEntries(EntryFilterOptions? options = null);
+  Task<Paginated<Entry>> ListEntries(EntryFilterOptions? options = null);
 }
