@@ -10,6 +10,7 @@ public sealed class EntryFormModel
   [Required(ErrorMessage = "Pick an inbox.")]
   public Inbox? Inbox { get; set; }
 
+  [Required(ErrorMessage = "Pick a rep.")]
   public int? RepId { get; set; }
 
   public bool IsTask { get; set; }
@@ -32,10 +33,15 @@ public sealed class EntryFormModel
       throw new InvalidOperationException($"{nameof(Inbox)} is required.");
     }
 
+    if (RepId is null)
+    {
+      throw new InvalidOperationException($"{nameof(RepId)} is required.");
+    }
+
     return new()
     {
       Inbox = (Inbox)Inbox,
-      RepId = RepId,
+      RepId = (int)RepId,
       TaskType = IsTask ? TaskType : null,
       MessageType = !IsTask ? MessageType : null,
       SaleOrderNumber = string.IsNullOrWhiteSpace(SaleOrderNumber) ? null : SaleOrderNumber

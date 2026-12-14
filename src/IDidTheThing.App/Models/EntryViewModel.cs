@@ -13,7 +13,7 @@ public sealed record class EntryViewModel
     Keywords = entry.Keywords.Select(k => k.Value).ToList(),
     LoggedAt = DateTime.SpecifyKind(entry.LoggedAt, DateTimeKind.Utc).ToLocalTime(),
     MessageType = entry.IsTask ? null : entry.MessageType,
-    RepName = entry.Rep?.Name,
+    RepName = entry.Rep.Name,
     SaleOrderNumber = entry.SaleOrderNumber,
     TaskType = entry.IsTask ? entry.TaskType : null
   };
@@ -23,7 +23,7 @@ public sealed record class EntryViewModel
   public List<string> Keywords { get; init; } = [];
   public required DateTime LoggedAt { get; init; }
   public MessageType? MessageType { get; set; }
-  public string? RepName { get; init; }
+  public required string RepName { get; init; }
   public string? SaleOrderNumber { get; init; }
   public TaskType? TaskType { get; init; }
 

@@ -12,10 +12,10 @@ public sealed class RepRepository(IDbContextFactory<AppDbContext> _dbFactory) : 
   {
     var n = name.Trim();
     await using var dbContext = await _dbFactory.CreateDbContextAsync();
-    var conflicts = await dbContext.Reps.AnyAsync(r => r.Name == n);
-    if (conflicts)
+    var existing = await dbContext.Reps.FirstOrDefaultAsync(r => r.Name == n);
+    if (existing is not null)
     {
-      throw new RepNameConflictException(n);
+      throw new RepNameConflictException(n, existing.IsRemoved ? existing.Id : null);
     }
 
     var rep = new Rep()
@@ -74,10 +74,10 @@ public sealed class RepRepository(IDbContextFactory<AppDbContext> _dbFactory) : 
       return rep;
     }
 
-    var conflicts = await dbContext.Reps.AnyAsync(r => r.Name == n && r.Id != id);
-    if (conflicts)
+    var existing = await dbContext.Reps.FirstOrDefaultAsync(r => r.Name == n && r.Id != id);
+    if (existing is not null)
     {
-      throw new RepNameConflictException(n);
+      throw new RepNameConflictException(n, existing.IsRemoved ? existing.Id : null);
     }
 
     rep.Name = n;

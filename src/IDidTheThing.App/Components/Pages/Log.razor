@@ -24,7 +24,7 @@
         <label for="rep">Rep</label>
         <div class="rep-row">
             <InputSelect id="rep" @bind-Value="_model.RepId">
-                <option value="">No rep</option>
+                <option value="">Choose a rep</option>
                 @foreach (var rep in _reps)
                 {
                     <option value="@rep.Id">@rep.Name</option>
@@ -32,6 +32,7 @@
             </InputSelect>
             <button type="button" class="btn btn-icon" aria-label="Add rep" @onclick="OpenAddRep">+</button>
         </div>
+        <ValidationMessage For="() => _model.RepId" />
     </div>
 
     <label class="check">

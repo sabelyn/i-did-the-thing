@@ -14,12 +14,12 @@ public sealed class Entry
   public Inbox Inbox { get; set; }
   public DateTime LoggedAt { get; set; } = DateTime.UtcNow;
   public MessageType? MessageType { get; set; }
-  public int? RepId { get; set; }
+  public int RepId { get; set; }
   public string? SaleOrderNumber { get; set; }
   public TaskType? TaskType { get; set; }
 
   public List<Keyword> Keywords { get; set; } = [];
-  public Rep? Rep { get; set; }
+  public Rep Rep { get; set; } = null!;
 
   public bool IsTask => TaskType is not null;
 }
@@ -39,6 +39,11 @@ public sealed class EntryConfig : IEntityTypeConfiguration<Entry>
       .HasConversion<string>();
     builder.Property(e => e.TaskType)
       .HasConversion<string>();
+
+    builder.HasOne(e => e.Rep)
+      .WithMany(r => r.Entries)
+      .HasForeignKey(e => e.RepId)
+      .OnDelete(DeleteBehavior.Restrict);
 
     builder.HasMany(e => e.Keywords)
       .WithMany()

@@ -18,6 +18,14 @@
                        autocapitalize="words"
                        autofocus />
             <ValidationMessage For="() => _model.Name" />
+            @if (_removedMatch is not null)
+            {
+                <button type="button"
+                        class="btn restore-btn"
+                        @ref="_restoreButton"
+                        disabled="@_saving"
+                        @onclick="RestoreAsync">Restore @_removedMatch.Name</button>
+            }
         </div>
 
         <div class="actions">
@@ -31,6 +39,9 @@
   [Parameter] public EventCallback<RepOption> OnSaved { get; set; }
 
   private ElementReference _dialog;
+  private ElementReference _restoreButton;
+  private RepOption? _removedMatch;
+  private bool _focusRestore;
   private IJSObjectReference? _module;
   private RepFormModel _model = new();
   private EditContext _editContext = default!;
@@ -53,6 +64,12 @@
 
   protected override async Task OnAfterRenderAsync(bool firstRender)
   {
+    if (_focusRestore && _removedMatch is not null)
+    {
+      _focusRestore = false;
+      await _restoreButton.FocusAsync();
+    }
+
     if (!_pendingShow)
     {
       return;
@@ -71,6 +88,7 @@
     }
 
     _model = model;
+    _removedMatch = null;
     _editContext = new EditContext(_model);
     _editContext.OnFieldChanged += HandleFieldChanged;
     _messages = new ValidationMessageStore(_editContext);
@@ -79,6 +97,7 @@
   private void HandleFieldChanged(object? sender, FieldChangedEventArgs e)
   {
     _messages.Clear(e.FieldIdentifier);
+    _removedMatch = null;
   }
 
   private async Task HandleValidSubmitAsync()
@@ -94,12 +113,43 @@
       await OnSaved.InvokeAsync(new RepOption(rep.Id, rep.Name));
       await CloseAsync();
     }
+    catch (RepNameConflictException ex) when (ex.RemovedRepId is int removedId)
+    {
+      ShowError($"{name} was removed. If it's the same person, restore them instead.");
+      _removedMatch = new RepOption(removedId, name);
+      _focusRestore = true;
+    }
     catch (RepNameConflictException)
     {
       ShowError($"There's already a rep named {name}.");
     }
     catch (NotFoundException<Rep>)
     {
+      ShowError("That rep doesn't exist anymore.");
+    }
+    finally
+    {
+      _saving = false;
+    }
+  }
+
+  private async Task RestoreAsync()
+  {
+    if (_removedMatch is not { } rep)
+    {
+      return;
+    }
+
+    _saving = true;
+    try
+    {
+      await RepRepo.RestoreRep(rep.Id);
+      await OnSaved.InvokeAsync(rep);
+      await CloseAsync();
+    }
+    catch (NotFoundException<Rep>)
+    {
+      _removedMatch = null;
       ShowError("That rep doesn't exist anymore.");
     }
     finally

@@ -69,7 +69,7 @@ def seed():
         cur = db.execute(
             "insert into Entries(Inbox, LoggedAt, MessageType, RepId, SaleOrderNumber, TaskType) values (?,?,?,?,?,?)",
             (random.choice(inboxes), utc, None if is_task else random.choice(msgs),
-             random.choice([None, *rep_ids]),
+             random.choice(rep_ids),
              str(random.randint(100000, 999999)) if random.random() < 0.6 else None,
              random.choice(tasks) if is_task else None))
         for kid in random.sample(kw_ids, random.randint(0, 3)):

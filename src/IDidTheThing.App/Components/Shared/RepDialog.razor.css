@@ -20,3 +20,8 @@
 .rep-dialog ::deep input {
     background: var(--bg);
 }
+
+.restore-btn {
+    align-self: flex-start;
+    margin-top: var(--space-1);
+}

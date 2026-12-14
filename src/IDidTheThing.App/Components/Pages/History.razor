@@ -190,10 +190,7 @@
   private static IEnumerable<string> MetaParts(EntryViewModel entry)
   {
     yield return entry.Inbox.ToDisplayName();
-    if (entry.RepName is not null)
-    {
-      yield return entry.RepName;
-    }
+    yield return entry.RepName;
     if (entry.SaleOrderNumber is not null)
     {
       yield return $"SO #{entry.SaleOrderNumber}";

@@ -48,7 +48,7 @@ namespace IDidTheThing.Core.Data.Migrations
                     b.Property<string>("MessageType")
                         .HasColumnType("TEXT");
 
-                    b.Property<int?>("RepId")
+                    b.Property<int>("RepId")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("SaleOrderNumber")
@@ -131,7 +131,9 @@ namespace IDidTheThing.Core.Data.Migrations
                 {
                     b.HasOne("IDidTheThing.Core.Data.Entities.Rep", "Rep")
                         .WithMany("Entries")
-                        .HasForeignKey("RepId");
+                        .HasForeignKey("RepId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.Navigation("Rep");
                 });
