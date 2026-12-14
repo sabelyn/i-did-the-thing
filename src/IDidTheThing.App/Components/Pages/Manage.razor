@@ -1,0 +1,293 @@
+@page "/manage"
+@using IDidTheThing.Core.Data.Entities
+@using IDidTheThing.Core.Exceptions
+@inject IRepRepository RepRepo
+@inject IKeywordRepository KeywordRepo
+@inject ILogger<Manage> Logger
+
+<h1>Manage</h1>
+
+<section class="section" aria-labelledby="reps-heading">
+    <div class="section-header">
+        <h2 id="reps-heading">Reps</h2>
+        <button type="button" class="btn btn-small" @onclick="OpenAddRep">Add rep</button>
+    </div>
+
+    @if (_repError is not null)
+    {
+        <p class="form-error" role="alert">@_repError</p>
+    }
+
+    <div class="@(_repNotice is null ? "notice" : "notice shown")">
+        <p role="status" class="notice-text">@_repNotice?.Message</p>
+        @if (_repNotice is not null)
+        {
+            <button type="button" class="link-btn" disabled="@_busy" @ref="_undoButton" @onclick="UndoRepAsync">Undo</button>
+        }
+    </div>
+
+    @if (!_loaded)
+    {
+        <p class="muted">Loading…</p>
+    }
+    else if (_activeReps.Count == 0)
+    {
+        <p class="empty">No reps yet.</p>
+    }
+    else
+    {
+        <ul class="list">
+            @foreach (var rep in _activeReps)
+            {
+                <li class="row" @key="rep.Id">
+                    <span class="row-name">@rep.Name</span>
+                    <button type="button" class="row-btn" disabled="@_busy" aria-label="Edit @rep.Name" @onclick="() => OpenEditRep(rep)">Edit</button>
+                    <button type="button" class="row-btn" disabled="@_busy" aria-label="Remove @rep.Name" @onclick="() => SetRepRemovedAsync(rep, true)">Remove</button>
+                </li>
+            }
+        </ul>
+    }
+
+    @if (_removedReps.Count > 0)
+    {
+        <details class="removed">
+            <summary>Removed reps (@_removedReps.Count)</summary>
+            <ul class="list">
+                @foreach (var rep in _removedReps)
+                {
+                    <li class="row" @key="rep.Id">
+                        <span class="row-name muted">@rep.Name</span>
+                        <button type="button" class="row-btn" disabled="@_busy" aria-label="Restore @rep.Name" @onclick="() => SetRepRemovedAsync(rep, false)">Restore</button>
+                    </li>
+                }
+            </ul>
+        </details>
+    }
+</section>
+
+<section class="section" aria-labelledby="keywords-heading">
+    <h2 id="keywords-heading" tabindex="-1" @ref="_keywordsHeading">Keywords</h2>
+
+    @if (_keywordError is not null)
+    {
+        <p class="form-error" role="alert">@_keywordError</p>
+    }
+
+    <div class="@(_keywordNotice is null ? "notice" : "notice shown")">
+        <p role="status" class="notice-text">@_keywordNotice</p>
+    </div>
+
+    @if (!_loaded)
+    {
+        <p class="muted">Loading…</p>
+    }
+    else
+    {
+        @if (_keywords.Count > 0 || _keywordQuery.Length > 0)
+        {
+            <div class="field search">
+                <label for="keyword-search">Search</label>
+                <input id="keyword-search"
+                       type="search"
+                       autocomplete="off"
+                       autocapitalize="none"
+                       @bind="_keywordQuery"
+                       @bind:event="oninput"
+                       @bind:after="LoadKeywordsAsync" />
+            </div>
+        }
+
+        @if (_keywords.Count == 0)
+        {
+            <p class="empty">
+                @(_keywordQuery.Length > 0
+                    ? $"No keywords start with \"{_keywordQuery.Trim()}\"."
+                    : "No keywords yet. They get saved when you log an entry with them.")
+            </p>
+        }
+        else
+        {
+            <ul class="list">
+                @foreach (var keyword in _keywords)
+                {
+                    <li class="row" @key="keyword">
+                        <span class="row-name">@keyword</span>
+                        <button type="button" class="row-btn danger" disabled="@_busy" aria-label="Delete @keyword" @onclick="() => ConfirmDeleteKeyword(keyword)">Delete</button>
+                    </li>
+                }
+            </ul>
+        }
+    }
+</section>
+
+<RepDialog @ref="_repDialog" OnSaved="HandleRepSaved" />
+<ConfirmDialog @ref="_confirmDialog" OnConfirm="DeleteKeywordAsync" />
+
+@code {
+  private const string DatabaseError = "Uh... Oops. The database broke. Try again.";
+
+  private sealed record RepNotice(string Message, RepOption Rep, bool Removed);
+
+  private enum FocusTarget { None, Undo, KeywordsHeading }
+
+  private RepDialog _repDialog = default!;
+  private ConfirmDialog _confirmDialog = default!;
+  private ElementReference _undoButton;
+  private ElementReference _keywordsHeading;
+
+  private List<RepOption> _activeReps = [];
+  private List<RepOption> _removedReps = [];
+  private List<string> _keywords = [];
+  private string _keywordQuery = "";
+  private string? _pendingDelete;
+
+  private RepNotice? _repNotice;
+  private string? _keywordNotice;
+  private string? _repError;
+  private string? _keywordError;
+  private bool _loaded;
+  private bool _busy;
+  private FocusTarget _focus;
+
+  protected override async Task OnInitializedAsync()
+  {
+    await Task.WhenAll(LoadRepsAsync(), LoadKeywordsAsync());
+    _loaded = true;
+  }
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    var target = _focus;
+    _focus = FocusTarget.None;
+    switch (target)
+    {
+      case FocusTarget.Undo when _repNotice is not null:
+        await _undoButton.FocusAsync();
+        break;
+      case FocusTarget.KeywordsHeading:
+        await _keywordsHeading.FocusAsync();
+        break;
+    }
+  }
+
+  private async Task LoadRepsAsync()
+  {
+    try
+    {
+      var reps = await RepRepo.GetReps(includeRemoved: true);
+      _activeReps = reps.Where(r => !r.IsRemoved).Select(r => new RepOption(r.Id, r.Name)).ToList();
+      _removedReps = reps.Where(r => r.IsRemoved).Select(r => new RepOption(r.Id, r.Name)).ToList();
+    }
+    catch (Exception ex)
+    {
+      Logger.LogError(ex, "Failed to load reps");
+      _repError = DatabaseError;
+    }
+  }
+
+  private async Task LoadKeywordsAsync()
+  {
+    try
+    {
+      _keywords = await KeywordRepo.GetKeywords(_keywordQuery);
+    }
+    catch (Exception ex)
+    {
+      Logger.LogError(ex, "Failed to load keywords");
+      _keywordError = DatabaseError;
+    }
+  }
+
+  private void OpenAddRep()
+  {
+    _repNotice = null;
+    _repDialog.Open();
+  }
+
+  private void OpenEditRep(RepOption rep)
+  {
+    _repNotice = null;
+    _repDialog.Open(rep);
+  }
+
+  private async Task HandleRepSaved(RepOption rep)
+  {
+    _repError = null;
+    await LoadRepsAsync();
+  }
+
+  private async Task SetRepRemovedAsync(RepOption rep, bool removed)
+  {
+    _busy = true;
+    _repError = null;
+    try
+    {
+      if (removed)
+      {
+        await RepRepo.RemoveRep(rep.Id);
+      }
+      else
+      {
+        await RepRepo.RestoreRep(rep.Id);
+      }
+
+      _repNotice = new RepNotice(removed ? $"Removed {rep.Name}." : $"Restored {rep.Name}.", rep, removed);
+      _focus = FocusTarget.Undo;
+    }
+    catch (NotFoundException<Rep>)
+    {
+      _repNotice = null;
+      _repError = "That rep doesn't exist anymore.";
+    }
+    catch (Exception ex)
+    {
+      Logger.LogError(ex, "Failed to update rep {RepId}", rep.Id);
+      _repError = DatabaseError;
+    }
+    finally
+    {
+      await LoadRepsAsync();
+      _busy = false;
+    }
+  }
+
+  private Task UndoRepAsync() =>
+    _repNotice is { } notice ? SetRepRemovedAsync(notice.Rep, !notice.Removed) : Task.CompletedTask;
+
+  private void ConfirmDeleteKeyword(string keyword)
+  {
+    _pendingDelete = keyword;
+    _confirmDialog.Open(
+      $"Delete \"{keyword}\"?",
+      "It'll also come off any entries that have it. This can't be undone.",
+      "Delete");
+  }
+
+  private async Task DeleteKeywordAsync()
+  {
+    if (_pendingDelete is not { } keyword)
+    {
+      return;
+    }
+
+    _pendingDelete = null;
+    _busy = true;
+    _keywordError = null;
+    try
+    {
+      await KeywordRepo.DeleteKeyword(keyword);
+      _keywordNotice = $"Deleted \"{keyword}\".";
+      _focus = FocusTarget.KeywordsHeading;
+    }
+    catch (Exception ex)
+    {
+      Logger.LogError(ex, "Failed to delete keyword {Keyword}", keyword);
+      _keywordError = DatabaseError;
+    }
+    finally
+    {
+      await LoadKeywordsAsync();
+      _busy = false;
+    }
+  }
+}

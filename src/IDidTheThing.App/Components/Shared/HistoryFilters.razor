@@ -143,7 +143,7 @@
     null => ""
   };
 
-  private void SetKind(string value) => _draft.IsTask = value switch
+  private void SetKind(string? value) => _draft.IsTask = value switch
   {
     "tasks" => true,
     "messages" => false,

@@ -1,0 +1,130 @@
+.section + .section {
+    margin-top: var(--space-6);
+}
+
+.section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
+}
+
+h2 {
+    margin: 0 0 var(--space-3);
+    font-size: 1.25rem;
+}
+
+.section-header h2 {
+    margin: 0;
+}
+
+h2:focus {
+    outline: none;
+}
+
+.btn-small {
+    padding: var(--space-2) var(--space-4);
+}
+
+.form-error {
+    margin-bottom: var(--space-3);
+}
+
+.notice {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
+.notice.shown {
+    min-height: var(--tap-size);
+    margin-bottom: var(--space-3);
+    padding: 0 var(--space-2) 0 var(--space-4);
+    background: var(--surface-raised);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+
+.notice-text {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.link-btn {
+    min-height: var(--tap-size);
+    padding: 0 var(--space-3);
+    background: none;
+    border: none;
+    color: var(--accent-strong);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.empty {
+    margin: 0;
+    padding: var(--space-4) 0;
+    color: var(--text-muted);
+}
+
+.search {
+    margin-bottom: var(--space-3);
+}
+
+.list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+
+.row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: var(--tap-size);
+    padding: 0 var(--space-1) 0 var(--space-4);
+}
+
+.row + .row {
+    border-top: 1px solid var(--border);
+}
+
+.row-name {
+    flex: 1;
+    min-width: 0;
+    padding: var(--space-2) 0;
+    overflow-wrap: anywhere;
+}
+
+.row-btn {
+    min-height: var(--tap-size);
+    padding: 0 var(--space-3);
+    background: none;
+    border: none;
+    color: var(--accent-strong);
+    cursor: pointer;
+}
+
+.row-btn.danger {
+    color: var(--danger);
+}
+
+.row-btn:disabled,
+.link-btn:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.removed {
+    margin-top: var(--space-3);
+}
+
+.removed summary {
+    padding: var(--space-3) 0;
+    color: var(--text-muted);
+    cursor: pointer;
+}

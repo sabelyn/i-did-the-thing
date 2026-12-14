@@ -132,6 +132,13 @@ input::placeholder, textarea::placeholder {
     background: var(--accent-strong);
 }
 
+.btn-danger {
+    background: var(--danger);
+    border-color: var(--danger);
+    color: var(--on-accent);
+    font-weight: 600;
+}
+
 .actions {
     display: grid;
     grid-template-columns: 1fr 2fr;
