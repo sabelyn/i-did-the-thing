@@ -28,6 +28,11 @@ public sealed class EntryConfig : IEntityTypeConfiguration<Entry>
 {
   public void Configure(EntityTypeBuilder<Entry> builder)
   {
+    builder.ToTable(t => t.HasCheckConstraint(
+      "CK_Entries_TaskOrMessage",
+      "(\"TaskType\" IS NULL) <> (\"MessageType\" IS NULL)"
+    ));
+
     builder.Property(e => e.Inbox)
       .HasConversion<string>();
     builder.Property(e => e.MessageType)

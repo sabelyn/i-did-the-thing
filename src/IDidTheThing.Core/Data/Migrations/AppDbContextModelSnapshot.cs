@@ -66,7 +66,10 @@ namespace IDidTheThing.Core.Data.Migrations
                     b.HasIndex("RepId", "LoggedAt")
                         .IsDescending(false, true);
 
-                    b.ToTable("Entries");
+                    b.ToTable("Entries", t =>
+                        {
+                            t.HasCheckConstraint("CK_Entries_TaskOrMessage", "(\"TaskType\" IS NULL) <> (\"MessageType\" IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("IDidTheThing.Core.Data.Entities.Keyword", b =>

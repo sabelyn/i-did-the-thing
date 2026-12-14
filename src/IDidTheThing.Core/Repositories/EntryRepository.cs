@@ -4,6 +4,7 @@ using Contracts;
 using Data;
 using Data.Entities;
 using Microsoft.EntityFrameworkCore;
+using Models;
 
 public sealed class EntryRepository(IDbContextFactory<AppDbContext> _dbFactory, IKeywordRepository _keywordRepo) : IEntryRepository
 {
@@ -17,5 +18,79 @@ public sealed class EntryRepository(IDbContextFactory<AppDbContext> _dbFactory, 
 
     dbContext.Entries.Add(entry);
     await dbContext.SaveChangesAsync();
+  }
+
+  public async Task<(List<Entry> Entries, int Total)> ListEntries(EntryFilterOptions? options = null)
+  {
+    var opts = options ?? new();
+    await using var dbContext = await _dbFactory.CreateDbContextAsync();
+    var query = ApplyFilters(dbContext.Entries.AsNoTracking(), opts);
+    var total = await query.CountAsync();
+
+    var page = Math.Max(opts.Page, 1);
+    var limit = Math.Clamp(opts.Limit, 10, 100);
+    var entries = await query.OrderByDescending(e => e.LoggedAt)
+      .ThenByDescending(e => e.Id)
+      .Skip((page - 1) * limit)
+      .Take(limit)
+      .Include(e => e.Rep)
+      .Include(e => e.Keywords)
+      .ToListAsync();
+
+    return (entries, total);
+  }
+
+  private static IQueryable<Entry> ApplyFilters(IQueryable<Entry> query, EntryFilterOptions options)
+  {
+    var q = query;
+    var keywords = options.Keywords.Select(k => k.Trim().ToLowerInvariant()).ToHashSet();
+    var startDate = options.StartDate?.ToUniversalTime();
+    var endDate = options.EndDate?.ToUniversalTime();
+
+    if (options.RepId is int repId)
+    {
+      q = q.Where(e => e.RepId == repId);
+    }
+    if (startDate is { } start)
+    {
+      q = q.Where(e => e.LoggedAt >= start);
+    }
+    if (endDate is { } end)
+    {
+      q = q.Where(e => e.LoggedAt <= end);
+    }
+    if (options.Inbox is { } inbox)
+    {
+      q = q.Where(e => e.Inbox == inbox);
+    }
+    if (!string.IsNullOrWhiteSpace(options.SaleOrderNumber))
+    {
+      var num = options.SaleOrderNumber.Trim();
+      q = q.Where(e => e.SaleOrderNumber == num);
+    }
+
+    if (options.IsTask == true && options.TaskType is null)
+    {
+      q = q.Where(e => e.TaskType != null);
+    }
+    else if (options.IsTask == false && options.MessageType == null)
+    {
+      q = q.Where(e => e.MessageType != null);
+    }
+    else if (options.TaskType is { } taskType)
+    {
+      q = q.Where(e => e.TaskType == taskType);
+    }
+    else if (options.MessageType is { } messageType)
+    {
+      q = q.Where(e => e.MessageType == messageType);
+    }
+
+    if (keywords.Count > 0)
+    {
+      q = q.Where(e => e.Keywords.Any(k => keywords.Contains(k.Value)));
+    }
+
+    return q;
   }
 }
