@@ -25,6 +25,21 @@
         <TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
     </PropertyGroup>
 
+    <PropertyGroup Condition="'$(Configuration)' == 'Release' And $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+        <AndroidPackageFormat>apk</AndroidPackageFormat>
+        <AndroidKeyStore>true</AndroidKeyStore>
+        <AndroidSigningKeyStore Condition="'$(IDTT_KEYSTORE_PATH)' != ''">$(IDTT_KEYSTORE_PATH)</AndroidSigningKeyStore>
+        <AndroidSigningKeyStore Condition="'$(IDTT_KEYSTORE_PATH)' == ''">$(USERPROFILE)\keystores\ididthething.keystore</AndroidSigningKeyStore>
+        <AndroidSigningKeyAlias>ididthething</AndroidSigningKeyAlias>
+        <AndroidSigningKeyPass>env:IDTT_KEYSTORE_PASS</AndroidSigningKeyPass>
+        <AndroidSigningStorePass>env:IDTT_KEYSTORE_PASS</AndroidSigningStorePass>
+    </PropertyGroup>
+
+    <Target Name="IDTTCheckReleaseSigning" BeforeTargets="Build" Condition="'$(Configuration)' == 'Release' And $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+        <Error Condition="!Exists('$(AndroidSigningKeyStore)')" Text="Release keystore not found at '$(AndroidSigningKeyStore)'. Create it or set IDTT_KEYSTORE_PATH. See RELEASING.local.md." />
+        <Error Condition="'$(IDTT_KEYSTORE_PASS)' == ''" Text="IDTT_KEYSTORE_PASS is not set. See RELEASING.local.md." />
+    </Target>
+
     <ItemGroup>
         <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#1A1512" />
         <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#1A1512" BaseSize="128,128" />
@@ -34,6 +49,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <PackageReference Include="CommunityToolkit.Maui" Version="16.0.0" />
         <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
         <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Maui" Version="$(MauiVersion)" />
         <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.16" />

@@ -1,8 +1,10 @@
 @page "/manage"
 @using IDidTheThing.Core.Data.Entities
+@using CommunityToolkit.Maui.Storage
 @using IDidTheThing.Core.Exceptions
 @inject IRepRepository RepRepo
 @inject IKeywordRepository KeywordRepo
+@inject IBackupService BackupService
 @inject ILogger<Manage> Logger
 
 <h1>Manage</h1>
@@ -120,31 +122,62 @@
     }
 </section>
 
+<section class="section" aria-labelledby="backup-heading">
+    <h2 id="backup-heading" tabindex="-1" @ref="_backupHeading">Backup</h2>
+    <p class="muted backup-hint">Save everything to a file you can keep somewhere safe, or restore from one.</p>
+
+    @if (_backupError is not null)
+    {
+        <p class="form-error" role="alert">@_backupError</p>
+    }
+
+    <div class="@(_backupNotice is null ? "notice" : "notice shown")">
+        <p role="status" class="notice-text">@_backupNotice</p>
+    </div>
+
+    <div class="backup-actions">
+        <button type="button" class="btn" disabled="@_busy" @onclick="ExportAsync">Export</button>
+        <button type="button" class="btn" disabled="@_busy" @onclick="PickImportAsync">Import</button>
+    </div>
+</section>
+
 <RepDialog @ref="_repDialog" OnSaved="HandleRepSaved" />
 <ConfirmDialog @ref="_confirmDialog" OnConfirm="DeleteKeywordAsync" />
+<ConfirmDialog @ref="_importDialog" OnConfirm="ImportAsync" />
 
 @code {
   private const string DatabaseError = "Uh... Oops. The database broke. Try again.";
 
   private sealed record RepNotice(string Message, RepOption Rep, bool Removed);
 
-  private enum FocusTarget { None, Undo, KeywordsHeading }
+  private enum FocusTarget { None, Undo, KeywordsHeading, BackupHeading }
+
+  private static readonly FilePickerFileType BackupFileType = new(new Dictionary<DevicePlatform, IEnumerable<string>>
+  {
+    [DevicePlatform.Android] = ["application/json", "application/octet-stream", "text/plain"],
+    [DevicePlatform.WinUI] = [".json"],
+  });
 
   private RepDialog _repDialog = default!;
   private ConfirmDialog _confirmDialog = default!;
+  private ConfirmDialog _importDialog = default!;
   private ElementReference _undoButton;
   private ElementReference _keywordsHeading;
+  private ElementReference _backupHeading;
 
   private List<RepOption> _activeReps = [];
   private List<RepOption> _removedReps = [];
   private List<string> _keywords = [];
   private string _keywordQuery = "";
   private string? _pendingDelete;
+  private FileResult? _pendingImport;
 
   private RepNotice? _repNotice;
   private string? _keywordNotice;
   private string? _repError;
   private string? _keywordError;
+  private string? _backupNotice;
+  private string? _backupError;
   private bool _loaded;
   private bool _busy;
   private FocusTarget _focus;
@@ -166,6 +199,9 @@
         break;
       case FocusTarget.KeywordsHeading:
         await _keywordsHeading.FocusAsync();
+        break;
+      case FocusTarget.BackupHeading:
+        await _backupHeading.FocusAsync();
         break;
     }
   }
@@ -287,6 +323,103 @@
     finally
     {
       await LoadKeywordsAsync();
+      _busy = false;
+    }
+  }
+
+  private async Task ExportAsync()
+  {
+    _busy = true;
+    _backupNotice = null;
+    _backupError = null;
+    try
+    {
+      using var stream = new MemoryStream();
+      await BackupService.Export(stream);
+      stream.Position = 0;
+
+      var fileName = $"ididthething-backup-{DateTime.Now:yyyy-MM-dd}.json";
+      var result = await MainThread.InvokeOnMainThreadAsync(() =>
+        FileSaver.Default.SaveAsync(fileName, stream, CancellationToken.None));
+
+      if (result.IsSuccessful)
+      {
+        _backupNotice = $"Saved {fileName}.";
+      }
+      else
+      {
+        Logger.LogInformation(result.Exception, "Backup file was not saved");
+        _backupNotice = "Backup wasn't saved.";
+      }
+    }
+    catch (Exception ex)
+    {
+      Logger.LogError(ex, "Failed to export backup");
+      _backupError = "Couldn't make the backup. Try again.";
+    }
+    finally
+    {
+      _busy = false;
+    }
+  }
+
+  private async Task PickImportAsync()
+  {
+    _backupNotice = null;
+    _backupError = null;
+    try
+    {
+      var file = await MainThread.InvokeOnMainThreadAsync(() =>
+        FilePicker.Default.PickAsync(new PickOptions { PickerTitle = "Choose a backup file", FileTypes = BackupFileType }));
+      if (file is null)
+      {
+        return;
+      }
+
+      _pendingImport = file;
+      _importDialog.Open(
+        "Replace everything?",
+        $"All your reps, keywords, and entries will be replaced with what's in {file.FileName}. Anything not in that file will be gone. Export first if you're not sure.",
+        "Replace");
+    }
+    catch (Exception ex)
+    {
+      Logger.LogError(ex, "Failed to pick backup file");
+      _backupError = "Couldn't open that file. Try again.";
+    }
+  }
+
+  private async Task ImportAsync()
+  {
+    if (_pendingImport is not { } file)
+    {
+      return;
+    }
+
+    _pendingImport = null;
+    _busy = true;
+    _backupError = null;
+    try
+    {
+      await using var stream = await file.OpenReadAsync();
+      await BackupService.Import(stream);
+      _backupNotice = $"Restored from {file.FileName}.";
+    }
+    catch (InvalidBackupException ex)
+    {
+      Logger.LogWarning(ex, "Rejected backup file {FileName}", file.FileName);
+      _backupError = "That file doesn't look like a backup from this app. Nothing was changed.";
+    }
+    catch (Exception ex)
+    {
+      Logger.LogError(ex, "Failed to import backup {FileName}", file.FileName);
+      _backupError = DatabaseError;
+    }
+    finally
+    {
+      _keywordQuery = "";
+      await Task.WhenAll(LoadRepsAsync(), LoadKeywordsAsync());
+      _focus = FocusTarget.BackupHeading;
       _busy = false;
     }
   }

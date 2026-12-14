@@ -10,3 +10,7 @@ Test Results/
 *.suo
 .DS_Store
 *.db3
+*.keystore
+*.jks
+*.apk
+*.aab

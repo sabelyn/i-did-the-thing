@@ -5,6 +5,7 @@ using Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Repositories;
+using Services;
 
 
 public static class ServiceCollectionExtensions
@@ -15,7 +16,8 @@ public static class ServiceCollectionExtensions
         options.UseSqlite($"Data Source={databasePath}"));
     services.AddSingleton<IEntryRepository, EntryRepository>()
       .AddSingleton<IKeywordRepository, KeywordRepository>()
-      .AddSingleton<IRepRepository, RepRepository>();
+      .AddSingleton<IRepRepository, RepRepository>()
+      .AddSingleton<IBackupService, BackupService>();
 
     return services;
   }

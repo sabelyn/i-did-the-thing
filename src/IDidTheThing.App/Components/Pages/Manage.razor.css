@@ -128,3 +128,18 @@ h2:focus {
     color: var(--text-muted);
     cursor: pointer;
 }
+
+.backup-hint {
+    margin: 0 0 var(--space-3);
+}
+
+.backup-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-3);
+}
+
+.backup-actions .btn:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
