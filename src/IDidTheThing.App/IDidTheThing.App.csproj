@@ -15,8 +15,8 @@
 
         <ApplicationTitle>I Did The Thing</ApplicationTitle>
         <ApplicationId>com.ididthething.app</ApplicationId>
-        <ApplicationDisplayVersion>1.1</ApplicationDisplayVersion>
-        <ApplicationVersion>2</ApplicationVersion>
+        <ApplicationDisplayVersion>1.2</ApplicationDisplayVersion>
+        <ApplicationVersion>3</ApplicationVersion>
 
         <WindowsPackageType>None</WindowsPackageType>
 
@@ -41,7 +41,7 @@
     </Target>
 
     <ItemGroup>
-        <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#1A1512" />
+        <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#241D18" />
         <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#1A1512" BaseSize="128,128" />
         <MauiImage Include="Resources\Images\*" />
         <MauiFont Include="Resources\Fonts\*" />
