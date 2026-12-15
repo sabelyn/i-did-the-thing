@@ -203,6 +203,10 @@ input::placeholder, textarea::placeholder {
     z-index: 2;
 }
 
+html.keyboard-open nav.tabs {
+    display: none;
+}
+
 #blazor-error-ui {
     display: none;
     position: fixed;
